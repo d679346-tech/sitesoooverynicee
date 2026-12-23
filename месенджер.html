@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мой Мессенджер</title>
+    <!-- Подключаем библиотеку PeerJS для P2P соединения -->
+    <script src="https://unpkg.com/peerjs@1.4.7/dist/peerjs.min.js"></script>
+    <style>
+        body { font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f0f2f5; }
+        .container { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        h2 { text-align: center; color: #333; }
+        
+        /* Блок подключения */
+        .connection-box { border-bottom: 2px solid #eee; padding-bottom: 20px; margin-bottom: 20px; }
+        input[type="text"] { width: 70%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; }
+        button { padding: 10px 20px; background-color: #0088cc; color: white; border: none; border-radius: 5px; cursor: pointer; }
+        button:hover { background-color: #0077b3; }
+        .my-id { font-weight: bold; color: #0088cc; word-break: break-all; }
+
+        /* Чат */
+        #chat-window { display: none; }
+        #messages { height: 300px; overflow-y: scroll; border: 1px solid #eee; padding: 10px; margin-bottom: 10px; background: #fafafa; }
+        .message { margin-bottom: 10px; padding: 8px; border-radius: 5px; }
+        .message.sent { background-color: #dcf8c6; text-align: right; margin-left: 20%; }
+        .message.received { background-color: #fff; border: 1px solid #ddd; margin-right: 20%; }
+        .input-area { display: flex; gap: 10px; }
+        #msg-input { flex-grow: 1; padding: 10px; border: 1px solid #ddd; border-radius: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>🚀 Простой Мессенджер</h2>
+
+    <!-- Блок подключения -->
+    <div class="connection-box" id="connect-box">
+        <p>Твой ID: <span id="my-id" class="my-id">Генерация...</span></p>
+        <p>Вставь сюда ID друга, чтобы подключиться:</p>
+        <input type="text" id="remote-id" placeholder="ID собеседника">
+        <button onclick="connectToPeer()">Подключиться</button>
+        <p id="status" style="color: gray; font-size: 0.9em;">Ожидание...</p>
+    </div>
+
+    <!-- Окно чата -->
+    <div id="chat-window">
+        <div id="messages"></div>
+        <div class="input-area">
+            <input type="text" id="msg-input" placeholder="Введите сообщение..." onkeypress="handleEnter(event)">
+            <button onclick="sendMessage()">Отправить</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Инициализация PeerJS (используем их бесплатный облачный сервер для обмена ID)
+    const peer = new Peer(); 
+    let conn = null;
+
+    // Когда мы получаем свой собственный ID от сервера
+    peer.on('open', function(id) {
+        document.getElementById('my-id').innerText = id;
+        document.getElementById('status').innerText = "Готов к подключению. Жду ID друга или входящего соединения.";
+    });
+
+    // Когда кто-то подключается к нам
+    peer.on('connection', function(c) {
+        conn = c;
+        setupConnection();
+    });
+
+    // Функция подключения к другому человеку
+    function connectToPeer() {
+        const remoteId = document.getElementById('remote-id').value;
+        if (!remoteId) return alert("Введите ID!");
+        
+        conn = peer.connect(remoteId);
+        setupConnection();
+    }
+
+    // Настройка соединения (общая для входящих и исходящих)
+    function setupConnection() {
+        conn.on('open', function() {
+            document.getElementById('status').innerText = "✅ Подключено!";
+            document.getElementById('connect-box').style.display = 'none';
+            document.getElementById('chat-window').style.display = 'block';
+        });
+
+        conn.on('data', function(data) {
+            addMessage(data, 'received');
+        });
+        
+        conn.on('close', function() {
+            alert("Соединение разорвано");
+            location.reload();
+        });
+    }
+
+    // Отправка сообщения
+    function sendMessage() {
+        const input = document.getElementById('msg-input');
+        const msg = input.value;
+        if (msg && conn) {
+            conn.send(msg); // Отправляем данные пиру
+            addMessage(msg, 'sent'); // Показываем у себя
+            input.value = '';
+        }
+    }
+
+    // Добавление сообщения в интерфейс
+    function addMessage(msg, type) {
+        const div = document.createElement('div');
+        div.className = `message ${type}`;
+        div.innerText = msg;
+        const container = document.getElementById('messages');
+        container.appendChild(div);
+        container.scrollTop = container.scrollHeight; // Прокрутка вниз
+    }
+
+    // Отправка по Enter
+    function handleEnter(e) {
+        if (e.key === 'Enter') sendMessage();
+    }
+</script>
+
+</body>
+</html>
